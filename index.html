@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Tetherquake • Build tracker</title>
+<style>
+body{margin:0;display:grid;min-height:100vh;place-items:center;background:#f4f5fa;font:16px/1.55 "Segoe UI",system-ui;color:#191e37}
+main{width:min(390px,80vw);border-radius:18px;background:white;padding:38px;box-shadow:0 8px 44px #2020420c;border:1px solid #e1e3eb}
+b{font-size:13px;color:#5e4bd3;letter-spacing:1.4px}h1{font-size:32px;line-height:1.2;letter-spacing:-1px}p{color:#62667e}
+input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:9px;border:1px solid #daddea;margin-top:12px}
+button{cursor:pointer;background:#5543bc;color:white;font-weight:600}iframe{display:block;border:0;position:fixed;inset:0;width:100%;height:100%}
+</style>
+<main><b>◩ &nbsp; TETHERQUAKE</b><h1>Build tracker</h1>
+<p id="note">Open your private bookmark or enter the dashboard key. Only the viewer is public.</p>
+<form><input type="password" aria-label="Dashboard key" placeholder="Dashboard key" autocomplete="off" required><button>Open dashboard</button></form>
+</main>
+<script type="application/json" id="bundle">"2id/VMW220mIKOJTYnj+jw+dLV8jMkED6plzFC3N7wMPGP8Gdh2Aq52/I6lzT/2t6mBjRkDjGjgI8ch4/Bn7YlE7OtMSkaoa7tG341XAGcecMv+6OhEu/vQTqlqaIuY8jwm0PPCexZg="</script>
+<script>
+const $=s=>document.querySelector(s), bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+const packet=JSON.parse($('#bundle').textContent)
+async function openBoard(secret){
+  try {
+    const key=await crypto.subtle.importKey('raw',bytes(secret.replaceAll('-','+').replaceAll('_','/')),'AES-GCM',false,['decrypt'])
+    const payload=bytes(packet)
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12))
+    const frame=document.createElement('iframe')
+    frame.title='Tetherquake dashboard'
+    frame.sandbox='allow-scripts allow-popups allow-popups-to-escape-sandbox'
+    frame.referrerPolicy='no-referrer'
+    frame.srcdoc=new TextDecoder().decode(plain)
+    document.body.replaceChildren(frame)
+    if(location.hash!=='#'+secret)history.replaceState(null,'','#'+secret)
+    let last=Date.now()
+    async function check(){
+      if(document.hidden||Date.now()-last<300000)return
+      last=Date.now()
+      try{
+        const html=await fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'')
+        const next=new DOMParser().parseFromString(html,'text/html').getElementById('bundle')?.textContent
+        if(next&&JSON.parse(next)!==packet)location.reload()
+      }catch{}
+    }
+    setInterval(check,300000)
+    document.addEventListener('visibilitychange',check)
+  }catch{$('#note').textContent='Unable to open this snapshot. Check the key or reopen the private bookmark.'}
+}
+document.forms[0].onsubmit=e=>{e.preventDefault();openBoard($('input').value.trim().split('#').pop())}
+if(location.hash)openBoard(location.hash.slice(1))
+</script></html>
